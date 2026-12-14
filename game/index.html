@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAST BEACON — Neon Wasteland Tactics</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#f2f6fc;font:14px/1.45 "Segoe UI",Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:#111e30;border-bottom:2px solid #30465d}
+.brand{font-size:26px;font-weight:900;letter-spacing:3px}.brand span{color:#36e0c1}
+.sub{font-size:10px;color:#91a4bc;letter-spacing:2px}
+.stats{display:flex;gap:22px}.stat{font-size:10px;color:#91a4bc;letter-spacing:1px}.stat b{display:block;font-size:15px;color:#fff}
+.stat b.phase{color:#36e0c1}
+main{display:grid;grid-template-columns:210px 1fr 230px;gap:12px;padding:12px;max-width:1560px;margin:auto}
+.panel{background:#152338;border:1px solid #30465d}.pt{padding:11px 13px;border-bottom:1px solid #30465d;font-size:11px;letter-spacing:2px;font-weight:800;color:#91a4bc}
+.card{margin:8px;padding:10px;background:#1a2b40;border-left:3px solid #36e0c1;cursor:pointer}
+.card.enemy{border-left-color:#ff5b57}.card.sel{outline:2px solid #ffe36e;background:#234358}
+.card .h{display:flex;justify-content:space-between;font-weight:800}.meta{font-size:10px;color:#91a4bc}
+.hp{height:6px;background:#35445a;margin:6px 0}.hp i{display:block;height:100%;background:#36e0c1}.enemy .hp i{background:#ff5b57}
+.state{font-size:9px;color:#ffb547;letter-spacing:1px}
+.mapwrap{background:#0d1928;border:1px solid #30465d;padding:8px}canvas{width:100%;display:block;cursor:crosshair}
+.legend{display:flex;gap:16px;padding:8px 4px;font-size:10px;color:#91a4bc;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;margin-right:5px}
+.timeline{display:flex;gap:7px;flex-wrap:wrap;padding:12px}
+.tu{padding:7px 10px;background:#20334a;border:1px solid #30465d;font-size:10px;font-weight:800}
+.tu.active{border-color:#ffe36e;color:#ffe36e}.tu.foe{color:#ff9389;border-color:#813f49}.tu.done{opacity:.45}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.log{height:110px;overflow:auto;padding:9px;font-size:11px;color:#91a4bc}.log div{padding:3px 0;border-bottom:1px solid #26384d}
+.good{color:#36e0c1}.bad{color:#ff5b57}.event{color:#ffe36e}
+.detail{padding:14px}.uname{font-size:20px;font-weight:900}.utype{font-size:10px;color:#91a4bc;letter-spacing:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.box{background:#1d3046;padding:9px;font-size:10px;color:#91a4bc}.box b{display:block;color:#fff;font-size:17px}
+button{font:inherit;cursor:pointer;border:1px solid #30465d;background:#20344b;color:#fff;padding:11px;font-weight:800;letter-spacing:1px;width:100%;margin-top:7px}
+button:hover:not(:disabled){border-color:#36e0c1}button:disabled{opacity:.35;cursor:not-allowed}
+button.primary{background:#36e0c1;color:#09221f;border-color:#36e0c1}
+.hint{font-size:11px;color:#91a4bc;padding:12px;line-height:1.7}.obj{padding:12px;font-size:11px;border-top:1px solid #30465d}.obj b{color:#ffe36e}
+.overlay{position:fixed;inset:0;background:rgba(7,17,29,.94);display:flex;align-items:center;justify-content:center;z-index:10;padding:20px}
+.modal{max-width:580px;background:#14243a;border:1px solid #426078;padding:32px}.modal h1{font-size:40px;letter-spacing:4px;margin:6px 0}.modal h1 span{color:#36e0c1}
+.eyebrow{color:#ffe36e;font-size:11px;letter-spacing:4px}.modal p{color:#91a4bc;line-height:1.8}
+.brief{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:18px 0}.brief div{background:#1d3046;padding:12px;font-size:11px}.brief b{display:block;color:#36e0c1}
+#result{display:none}footer{text-align:center;color:#71849a;font-size:10px;padding:8px}
+</style></head><body>
+<header><div><div class="brand">LAST <span>BEACON</span></div><div class="sub">NEON WASTELAND // TACTICAL COMMAND</div></div>
+<div class="stats"><div class="stat">MISSION<b>RECLAIM THE BEACON</b></div><div class="stat">ROUND<b id="round">01</b></div>
+<div class="stat">PHASE<b class="phase" id="phase">PLAYER TURN</b></div><div class="stat">ENEMIES<b id="ecount">3 HOSTILES</b></div></div></header>
+<main>
+<section class="panel"><div class="pt">01 / FRIENDLY FORCES</div><div id="allies"></div>
+<div class="pt">02 / HOSTILE FORCES</div><div id="enemies"></div>
+<div class="obj"><b>MISSION OBJECTIVE</b><br>Eliminate all hostiles, then occupy the golden beacon.<p style="color:#91a4bc">Cover cuts damage. Walls block movement and sight. Keys 1-3 select, Enter ends turn.</p></div></section>
+<section><div class="mapwrap"><canvas id="board" width="1000" height="800"></canvas>
+<div class="legend"><span><i class="dot" style="background:#36e0c1"></i>ALLY</span><span><i class="dot" style="background:#ff5b57"></i>HOSTILE</span>
+<span><i class="dot" style="background:#ffe36e"></i>BEACON</span><span><i class="dot" style="background:rgba(54,224,193,.45)"></i>MOVE RANGE</span>
+<span><i class="dot" style="background:#ffb547"></i>ATTACK RANGE</span><span><i class="dot" style="background:#71849a"></i>COVER</span></div></div>
+<div class="panel" style="margin-top:10px"><div class="pt">03 / TURN ORDER</div><div class="timeline" id="timeline"></div></div>
+<div class="bottom"><div class="panel"><div class="pt">COMBAT LOG</div><div class="log" id="log"></div></div>
+<div class="panel"><div class="pt">FIELD INTELLIGENCE</div><div class="hint" id="hover">Click an ally, then a highlighted tile to move or a red-framed hostile to attack. Hover the grid to inspect terrain.</div></div></div></section>
+<section class="panel"><div class="pt">04 / UNIT COMMAND</div><div class="detail" id="details"></div>
+<div class="detail"><div class="pt" style="padding:0 0 8px">COMMAND CONTROL</div>
+<button id="skillBtn">USE SPECIAL SKILL</button><button id="waitBtn">HOLD POSITION</button>
+<button id="endBtn" class="primary">END PLAYER TURN →</button>
+<p class="hint">Each operative may move once and attack once per round. Skills are one-use and consume the action.</p></div></section>
+</main><footer>LAST BEACON // SECTOR 07 // OFFLINE TACTICAL SIMULATION</footer>
+<div class="overlay" id="intro"><div class="modal"><div class="eyebrow">OPERATION 07 — FINAL TRANSMISSION</div>
+<h1>LAST <span>BEACON</span></h1><p>The machine legion seized the city's central energy relay. Three operatives remain. Outflank them through the ruins, use cover, and take the beacon back.</p>
+<div class="brief"><div><b>VANGUARD</b>Armored frontline, Overdrive strike.</div><div><b>RANGER</b>Long range, ignores cover.</div>
+<div><b>ENGINEER</b>Repairs adjacent allies.</div><div><b>ENEMY</b>Scout, Gunner and heavy Brute.</div></div>
+<button class="primary" id="startBtn">▶ START MISSION</button></div></div>
+<div class="overlay" id="result"><div class="modal" style="text-align:center"><div class="eyebrow" id="rEyebrow">MISSION REPORT</div>
+<h1 id="rTitle">BEACON <span>SECURED</span></h1><p id="rText"></p>
+<div class="brief"><div><b>ROUNDS</b><span id="rRounds"></span></div><div><b>HOSTILES ELIMINATED</b><span id="rKills"></span></div>
+<div><b>SURVIVORS</b><span id="rSurv"></span></div><div><b>STATUS</b><span id="rStatus"></span></div></div>
+<button class="primary" id="restartBtn">↻ RESTART MISSION</button></div></div>
+<script>
+"use strict";
+const W=10,H=8,S=100;
+const MAP=["##########","#..c..c..#","#.##..#..#","#..d..c..#","#..B....c#","#c..##...#","#....c...#","##########"];
+const BEACON={x:3,y:4};
+const DATA={
+ Vanguard:{hp:14,move:3,range:1,dmg:4,skill:"OVERDRIVE",skillDesc:"6 damage to an adjacent enemy.",desc:"Armored frontline specialist.",color:"#36e0c1"},
+ Ranger:{hp:9,move:4,range:4,dmg:3,skill:"PRECISION",skillDesc:"5 damage to an enemy in range; ignores cover.",desc:"Long-range precision shooter.",color:"#55b7ff"},
+ Engineer:{hp:10,move:3,range:2,dmg:2,skill:"FIELD REPAIR",skillDesc:"Restore 5 HP to an adjacent ally.",desc:"Combat medic and support.",color:"#b39bff"},
+ Scout:{hp:6,move:4,range:1,dmg:2,skill:"-",skillDesc:"",desc:"Fast machine scout.",color:"#ff7770"},
+ Gunner:{hp:8,move:2,range:3,dmg:3,skill:"-",skillDesc:"",desc:"Ranged machine gunner.",color:"#ff9a5b"},
+ Brute:{hp:15,move:2,range:1,dmg:4,skill:"-",skillDesc:"",desc:"Heavy siege brute.",color:"#e54b57"}};
+let state,selected=null,reach=[],busy=false;
+const cv=document.getElementById("board"),ctx=cv.getContext("2d");
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const tile=(x,y)=>(MAP[y]&&MAP[y][x])||"#";
+const wall=(x,y)=>tile(x,y)==="#"||x<0||y<0||x>=W||y>=H;
+const alive=u=>u.hp>0;
+const unitAt=(x,y)=>state.units.find(u=>alive(u)&&u.x===x&&u.y===y);
+const allies=()=>state.units.filter(u=>u.team==="ally"&&alive(u));
+const foes=()=>state.units.filter(u=>u.team==="enemy"&&alive(u));
+const sel=()=>state.units.find(u=>u.id===selected&&alive(u));
+function mk(id,name,team,x,y){const d=DATA[name];return{id,name,team,x,y,hp:d.hp,max:d.hp,move:d.move,range:d.range,dmg:d.dmg,acted:false,moved:false,skillUsed:false};}
+function init(){
+ state={round:1,phase:"PLAYER",kills:0,over:false,hover:null,units:[
+  mk("a1","Vanguard","ally",2,2),mk("a2","Ranger","ally",2,5),mk("a3","Engineer","ally",3,6),
+  mk("e1","Scout","enemy",7,1),mk("e2","Gunner","enemy",8,4),mk("e3","Brute","enemy",7,6)]};
+ busy=false;$("log").innerHTML="";
+ log("SECTOR 07: hostile signal detected.","event");
+ log("Eliminate all enemies, then occupy the beacon.","event");
+ select("a2");render();
+}
+function log(m,t){const d=document.createElement("div");d.className=t||"";d.textContent="> "+m;$("log").prepend(d);}
+function getReach(u){
+ const q=[{x:u.x,y:u.y,d:0}],seen=new Set([u.x+","+u.y]),out=[];
+ while(q.length){const p=q.shift();if(p.d>0)out.push(p);if(p.d===u.move)continue;
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy,k=x+","+y;
+   if(seen.has(k)||wall(x,y)||unitAt(x,y))continue;seen.add(k);q.push({x,y,d:p.d+1});}}
+ return out;
+}
+function lineClear(a,b){
+ let x=a.x,y=a.y;const dx=Math.abs(b.x-x),dy=Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1;let err=dx-dy;
+ while(x!==b.x||y!==b.y){const e=2*err;if(e>-dy){err-=dy;x+=sx;}if(e<dx){err+=dx;y+=sy;}
+  if(x===b.x&&y===b.y)break;if(wall(x,y))return false;}
+ return true;
+}
+const canHit=(a,b)=>dist(a,b)>0&&dist(a,b)<=a.range&&lineClear(a,b);
+function select(id){
+ if(busy||state.phase!=="PLAYER")return;
+ const u=state.units.find(a=>a.id===id);
+ if(!u||u.team!=="ally"||!alive(u))return;
+ selected=id;reach=u.moved?[]:getReach(u);render();
+}
+function damage(att,tgt,amt){
+ let v=amt;
+ const inCover=tile(tgt.x,tgt.y)==="c"&&att.name!=="Ranger";
+ if(inCover)v=Math.max(1,v-1);
+ if(inCover)log(tgt.name+"'s cover absorbs 1 damage.","event");
+ tgt.hp=Math.max(0,tgt.hp-v);
+ log(att.name+" hits "+tgt.name+" for "+v+" damage.",tgt.team==="ally"?"bad":"good");
+ if(!alive(tgt)){log(tgt.name+" eliminated.","event");if(tgt.team==="enemy")state.kills++;}
+ render();checkEnd();
+}
+function attack(u,t,amt){
+ if(!canHit(u,t))return false;
+ damage(u,t,amt||u.dmg);u.acted=true;u.moved=true;reach=[];render();return true;
+}
+function moveUnit(u,x,y){
+ if(u.moved||!reach.some(p=>p.x===x&&p.y===y))return false;
+ u.x=x;u.y=y;u.moved=true;reach=[];
+ if(tile(x,y)==="d"){u.hp=Math.max(1,u.hp-2);log(u.name+" crossed a hazard. -2 HP.","bad");}
+ log(u.name+" advances to "+String.fromCharCode(65+x)+(y+1)+".","good");
+ render();checkEnd();return true;
+}
+function useSkill(){
+ const u=sel();if(!u||u.skillUsed||u.acted||busy)return;
+ if(u.name==="Vanguard"){const t=foes().filter(e=>dist(u,e)===1).sort((a,b)=>a.hp-b.hp)[0];
+  if(!t){log("Overdrive needs an adjacent enemy.","bad");return;}u.skillUsed=true;log("VANGUARD: OVERDRIVE!","event");attack(u,t,6);}
+ else if(u.name==="Ranger"){const t=foes().filter(e=>canHit(u,e)).sort((a,b)=>a.hp-b.hp)[0];
+  if(!t){log("Precision needs an enemy in range and sight.","bad");return;}u.skillUsed=true;log("RANGER: PRECISION STRIKE!","event");attack(u,t,5);}
+ else{const t=allies().filter(a=>a.id!==u.id&&dist(u,a)<=1&&a.hp<a.max).sort((a,b)=>(b.max-b.hp)-(a.max-a.hp))[0];
+  if(!t){log("Field Repair needs an injured adjacent ally.","bad");return;}
+  t.hp=Math.min(t.max,t.hp+5);u.skillUsed=true;u.acted=true;u.moved=true;reach=[];
+  log("ENGINEER repaired "+t.name+" for 5 HP.","good");render();}
+}
+function clickTile(x,y){
+ if(busy||state.phase!=="PLAYER"||state.over)return;
+ const occ=unitAt(x,y),u=sel();
+ if(occ&&occ.team==="ally"){select(occ.id);return;}
+ if(!u||u.acted)return;
+ if(occ&&occ.team==="enemy"){
+  if(canHit(u,occ))attack(u,occ);else log("Target out of range or blocked by a wall.","bad");
+  return;}
+ moveUnit(u,x,y);
+}
+cv.addEventListener("click",e=>{const r=cv.getBoundingClientRect();
+ clickTile(Math.floor((e.clientX-r.left)/r.width*W),Math.floor((e.clientY-r.top)/r.height*H));});
+cv.addEventListener("mousemove",e=>{const r=cv.getBoundingClientRect();
+ const x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);
+ if(x<0||y<0||x>=W||y>=H)return;
+ const names={"#":"WALL / IMPASSABLE","c":"RUIN / COVER (-1 damage)","d":"ENERGY HAZARD (-2 HP)","B":"CENTRAL BEACON",".":"OPEN GROUND"};
+ const occ=unitAt(x,y);
+ $("hover").innerHTML="<b style='color:#36e0c1'>"+String.fromCharCode(65+x)+(y+1)+"</b> — "+names[tile(x,y)]+"<br>"+(occ?occ.name+" · "+occ.hp+"/"+occ.max+" HP":"No unit present");
+ state.hover={x,y};renderMap();});
+cv.addEventListener("mouseleave",()=>{state.hover=null;renderMap();});
+function drawUnit(u){
+ const ally=u.team==="ally",col=ally?"#36e0c1":"#ff5b57";
+ ctx.save();ctx.translate(u.x*S,u.y*S);
+ ctx.fillStyle=ally?"#143f45":"#512c37";ctx.fillRect(23,23,54,54);
+ ctx.strokeStyle=col;ctx.lineWidth=3;ctx.strokeRect(24,24,52,52);
+ ctx.fillStyle=DATA[u.name].color;
+ if(u.name==="Vanguard"){ctx.fillRect(39,30,22,12);ctx.fillRect(32,42,36,23);ctx.fillRect(27,47,9,15);ctx.fillRect(64,47,9,15);ctx.fillRect(36,65,11,12);ctx.fillRect(53,65,11,12);}
+ else if(u.name==="Ranger"){ctx.fillRect(43,29,14,14);ctx.fillRect(36,42,28,23);ctx.fillRect(39,64,8,13);ctx.fillRect(53,64,8,13);ctx.fillRect(66,34,7,34);}
+ else if(u.name==="Engineer"){ctx.fillRect(39,30,22,13);ctx.fillRect(33,44,34,21);ctx.fillRect(38,65,10,12);ctx.fillRect(53,65,10,12);ctx.fillStyle="#fff";ctx.fillRect(46,48,8,13);ctx.fillRect(43,51,14,7);}
+ else if(u.name==="Scout"){ctx.fillRect(41,31,18,12);ctx.fillRect(35,43,30,19);ctx.fillRect(39,62,9,14);ctx.fillRect(54,62,9,14);ctx.fillRect(62,42,14,5);}
+ else if(u.name==="Gunner"){ctx.fillRect(38,30,24,13);ctx.fillRect(31,43,38,24);ctx.fillRect(37,65,12,12);ctx.fillRect(53,65,12,12);ctx.fillRect(64,38,15,8);}
+ else{ctx.fillRect(34,28,32,19);ctx.fillRect(27,45,46,25);ctx.fillRect(34,68,14,10);ctx.fillRect(53,68,14,10);ctx.fillRect(22,45,12,15);ctx.fillRect(66,45,12,15);}
+ ctx.fillStyle="#081521";ctx.fillRect(20,10,60,7);ctx.fillStyle=col;ctx.fillRect(20,10,60*u.hp/u.max,7);
+ ctx.fillStyle="#fff";ctx.font="bold 11px Arial";ctx.textAlign="center";ctx.fillText(u.name.toUpperCase(),50,92);
+ if(u.id===selected){ctx.strokeStyle="#ffe36e";ctx.lineWidth=4;ctx.strokeRect(14,14,72,72);}
+ if(u.acted){ctx.fillStyle="rgba(7,17,27,.55)";ctx.fillRect(0,0,100,100);ctx.fillStyle="#c7d3e2";ctx.fillText("DONE",50,54);}
+ ctx.restore();
+}
+function renderMap(){
+ ctx.clearRect(0,0,1000,800);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const t=tile(x,y),px=x*S,py=y*S;
+  ctx.fillStyle=t==="#"?"#293344":t==="c"?"#293d4c":t==="d"?"#473a36":t==="B"?"#403b25":"#17263a";
+  ctx.fillRect(px,py,S,S);ctx.strokeStyle="#30465d";ctx.strokeRect(px,py,S,S);
+  if(t==="#"){ctx.fillStyle="#394657";ctx.fillRect(px+12,py+12,76,76);ctx.fillStyle="#1c2735";ctx.fillRect(px+20,py+20,60,60);ctx.fillStyle="#596576";ctx.fillRect(px+18,py+16,64,5);ctx.fillRect(px+18,py+79,64,5);}
+  else if(t==="c"){ctx.fillStyle="#536170";ctx.fillRect(px+12,py+16,76,66);ctx.fillStyle="#27394a";ctx.fillRect(px+19,py+23,62,52);ctx.fillStyle="#8a99a8";ctx.fillRect(px+24,py+28,48,5);ctx.fillStyle="#637483";ctx.fillRect(px+34,py+40,9,9);ctx.fillRect(px+57,py+58,12,8);}
+  else if(t==="d"){ctx.fillStyle="rgba(255,158,69,.28)";ctx.fillRect(px+5,py+5,90,90);ctx.strokeStyle="#ff9e45";ctx.strokeRect(px+15,py+15,70,70);ctx.fillStyle="#ffb547";ctx.fillRect(px+45,py+28,10,44);ctx.fillRect(px+28,py+45,44,10);}
+  else if(t==="B"){ctx.fillStyle="rgba(255,227,110,.16)";ctx.fillRect(px+3,py+3,94,94);ctx.strokeStyle="#ffe36e";ctx.lineWidth=3;ctx.strokeRect(px+9,py+9,82,82);ctx.fillStyle="#ffe36e";ctx.fillRect(px+43,py+16,14,62);ctx.fillRect(px+24,py+40,52,14);ctx.font="bold 10px Arial";ctx.textAlign="center";ctx.fillText("BEACON",px+50,py+94);}
+  if(t!=="#"&&t!=="c"){ctx.fillStyle="#60778d";ctx.font="10px Arial";ctx.textAlign="left";ctx.fillText(String.fromCharCode(65+x)+(y+1),px+5,py+13);}
+ }
+ const u=sel();
+ if(u&&u.range>1&&state.phase==="PLAYER"&&!u.acted)
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)
+   if(dist(u,{x,y})>0&&dist(u,{x,y})<=u.range&&!wall(x,y)&&lineClear(u,{x,y})){
+    ctx.fillStyle="rgba(255,181,71,.13)";ctx.fillRect(x*S+3,y*S+3,94,94);
+    ctx.strokeStyle="rgba(255,181,71,.55)";ctx.strokeRect(x*S+5,y*S+5,90,90);}
+ for(const p of reach){ctx.fillStyle="rgba(54,224,193,.30)";ctx.fillRect(p.x*S+2,p.y*S+2,96,96);
+  ctx.strokeStyle="#36e0c1";ctx.lineWidth=2;ctx.strokeRect(p.x*S+4,p.y*S+4,92,92);}
+ if(u&&state.phase==="PLAYER"&&!u.acted)for(const e of foes())if(canHit(u,e)){
+  ctx.fillStyle="rgba(255,91,87,.22)";ctx.fillRect(e.x*S+3,e.y*S+3,94,94);
+  ctx.strokeStyle="#ff5b57";ctx.lineWidth=4;ctx.strokeRect(e.x*S+4,e.y*S+4,92,92);}
+ if(state.hover){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.strokeRect(state.hover.x*S+2,state.hover.y*S+2,96,96);}
+ state.units.filter(alive).forEach(drawUnit);
+}
+function card(u){
+ return "<div class='card "+(u.team==="enemy"?"enemy":"")+(u.id===selected?" sel":"")+"' data-id='"+u.id+"'>"+
+ "<div class='h'><span>"+u.name.toUpperCase()+"</span><span>"+u.hp+"/"+u.max+"</span></div>"+
+ "<div class='meta'>MOVE "+u.move+" · RANGE "+u.range+" · DMG "+u.dmg+"</div>"+
+ "<div class='hp'><i style='width:"+(u.hp/u.max*100)+"%'></i></div>"+
+ "<div class='state'>"+(u.acted?"ACTION COMPLETE":u.moved?"MOVED / ATTACK READY":"READY FOR ORDERS")+"</div></div>";
+}
+function render(){
+ if(!state)return;renderMap();
+ $("allies").innerHTML=allies().map(card).join("")||"<div class='hint'>NO SURVIVORS</div>";
+ $("enemies").innerHTML=foes().map(card).join("")||"<div class='hint' style='color:#36e0c1'>ALL HOSTILES ELIMINATED — TAKE THE BEACON</div>";
+ document.querySelectorAll(".card[data-id]").forEach(el=>el.onclick=()=>select(el.dataset.id));
+ const u=sel();
+ if(u){const d=DATA[u.name];
+  $("details").innerHTML="<div class='uname' style='color:"+d.color+"'>"+u.name.toUpperCase()+"</div>"+
+  "<div class='utype'>OPERATIVE // "+u.id.toUpperCase()+"</div>"+
+  "<div class='hp' style='height:8px;margin:12px 0'><i style='width:"+(u.hp/u.max*100)+"%'></i></div>"+
+  "<div class='meta'>"+u.hp+" / "+u.max+" HP</div><div class='grid'>"+
+  "<div class='box'>MOVEMENT<b>"+u.move+"</b></div><div class='box'>RANGE<b>"+u.range+"</b></div>"+
+  "<div class='box'>DAMAGE<b>"+u.dmg+"</b></div><div class='box'>STATUS<b style='font-size:13px'>"+(u.acted?"SPENT":"READY")+"</b></div></div>"+
+  "<b style='color:#ffe36e'>"+d.skill+"</b><p class='hint' style='padding:6px 0'>"+d.skillDesc+"<br>"+(u.skillUsed?"Skill expended.":"Skill available.")+"</p>"+
+  "<p class='hint' style='padding:0'>"+d.desc+"</p>";
+  $("skillBtn").disabled=u.acted||u.skillUsed||busy;
+  $("skillBtn").textContent=u.skillUsed?"SKILL EXPENDED":"USE "+d.skill;
+  $("waitBtn").disabled=u.acted||busy;
+ }else{$("details").innerHTML="<div class='uname'>NO UNIT SELECTED</div><p class='hint'>Select an operative.</p>";
+  $("skillBtn").disabled=true;$("waitBtn").disabled=true;}
+ $("timeline").innerHTML=[...allies(),...foes()].map(x=>
+  "<span class='tu "+(x.team==="enemy"?"foe":"")+(x.id===selected?" active":"")+(x.acted?" done":"")+"'>"+
+  (x.team==="ally"?"◆ ":"◈ ")+x.name.toUpperCase()+(x.acted?" ✓":" ○")+"</span>").join("");
+ $("round").textContent=String(state.round).padStart(2,"0");
+ $("phase").textContent=state.phase==="PLAYER"?"PLAYER TURN":"ENEMY TURN";
+ $("ecount").textContent=foes().length+" HOSTILES";
+ $("endBtn").disabled=busy||state.phase!=="PLAYER"||state.over;
+}
+function checkEnd(){
+ if(state.over)return;
+ if(!allies().length){finish(false);return;}
+ if(!foes().length){
+  if(allies().some(u=>u.x===BEACON.x&&u.y===BEACON.y))finish(true);
+  else log("All hostiles down — move an operative onto the golden beacon!","event");
+ }
+}
+async function enemyTurn(){
+ if(state.over)return;
+ busy=true;state.phase="ENEMY";selected=null;reach=[];
+ log("Hostile forces advancing.","bad");render();await sleep(550);
+ for(const e of[...foes()]){
+  if(state.over||!alive(e))continue;
+  const target=allies().sort((a,b)=>(dist(e,a)-(a.name==="Engineer"?2:0)-(a.hp<=e.dmg?3:0))-(dist(e,b)-(b.name==="Engineer"?2:0)-(b.hp<=e.dmg?3:0)))[0];
+  if(!target)break;
+  if(!canHit(e,target)){
+   let best=null,bs=1e9;
+   for(const p of getReach(e)){
+    const d=dist(p,target),score=Math.max(0,d-e.range)*3+d*0.15+(tile(p.x,p.y)==="c"?-1.5:0)+(tile(p.x,p.y)==="d"?4:0);
+    if(score<bs){bs=score;best=p;}}
+   if(best){e.x=best.x;e.y=best.y;log(e.name+" advances toward "+target.name+".","bad");render();await sleep(480);}
+  }
+  const t2=allies().filter(a=>canHit(e,a)).sort((a,b)=>a.hp-b.hp)[0];
+  if(t2){log(e.name+" fires at "+t2.name+"!","bad");render();await sleep(420);attack(e,t2);await sleep(380);}
+  else log(e.name+" takes a defensive stance.","event");
+  e.acted=true;render();
+ }
+ if(state.over)return;
+ await sleep(300);state.round++;state.phase="PLAYER";
+ state.units.forEach(u=>{u.acted=false;u.moved=false;});
+ busy=false;log("Round "+state.round+": friendly forces ready.","good");
+ const first=allies().find(u=>!u.acted);if(first)select(first.id);render();checkEnd();
+}
+function finish(win){
+ if(state.over)return;state.over=true;busy=false;
+ $("result").style.display="flex";
+ $("rEyebrow").textContent=win?"OPERATION COMPLETE":"SIGNAL LOST";
+ $("rTitle").innerHTML=win?"BEACON <span style='color:#ffe36e'>SECURED</span>":"MISSION <span style='color:#ff5b57'>FAILED</span>";
+ $("rText").textContent=win?"The central relay is back online. Sector 07 is ours again.":"Your squad has fallen. The beacon stays in machine hands.";
+ $("rRounds").textContent=state.round;$("rKills").textContent=state.kills;
+ $("rSurv").textContent=allies().length;$("rStatus").textContent=win?"VICTORY":"DEFEAT";
+ render();
+}
+$("startBtn").onclick=()=>{$("intro").style.display="none";};
+$("restartBtn").onclick=()=>{$("result").style.display="none";$("intro").style.display="none";init();};
+$("endBtn").onclick=()=>{if(!busy&&state.phase==="PLAYER"&&!state.over)enemyTurn();};
+$("skillBtn").onclick=useSkill;
+$("waitBtn").onclick=()=>{const u=sel();if(u&&!u.acted){u.acted=true;u.moved=true;reach=[];log(u.name+" holds position.","event");render();}};
+document.addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!state.over&&!busy)enemyTurn();
+ if(["1","2","3"].includes(e.key)){const u=allies()[Number(e.key)-1];if(u)select(u.id);}
+ if(e.key==="Escape"){selected=null;reach=[];render();}
+});
+init();
+const shot=new URLSearchParams(location.search).get("shot");
+if(shot){$("intro").style.display="none";
+ if(shot==="2"){select("a1");const v=sel();v.x=5;v.y=3;v.moved=true;reach=[];damage(v,foes()[1],4);select("a2");}
+ if(shot==="3"){foes().forEach(e=>e.hp=0);state.kills=3;const v=allies()[0];v.x=BEACON.x;v.y=BEACON.y;finish(true);}
+ if(shot==="4"){select("a3");}
+ render();}
+</script></body></html>
